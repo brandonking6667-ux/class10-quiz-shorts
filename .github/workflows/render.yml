@@ -1,0 +1,83 @@
+
+name: Render Class 10 Quiz Short
+
+on:
+  workflow_dispatch:
+    inputs:
+      question:
+        description: Quiz question
+        required: true
+        type: string
+      option_a:
+        description: Option A
+        required: true
+        type: string
+      option_b:
+        description: Option B
+        required: true
+        type: string
+      option_c:
+        description: Option C
+        required: true
+        type: string
+      option_d:
+        description: Option D
+        required: true
+        type: string
+      answer:
+        description: Correct answer
+        required: true
+        type: string
+      explanation:
+        description: Short explanation
+        required: true
+        type: string
+      background_url:
+        description: Flow background MP4 URL
+        required: true
+        type: string
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install FFmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Python packages
+        run: pip install pillow requests
+
+      - name: Render quiz video
+        env:
+          QUESTION: ${{ inputs.question }}
+          OPTION_A: ${{ inputs.option_a }}
+          OPTION_B: ${{ inputs.option_b }}
+          OPTION_C: ${{ inputs.option_c }}
+          OPTION_D: ${{ inputs.option_d }}
+          ANSWER: ${{ inputs.answer }}
+          EXPLANATION: ${{ inputs.explanation }}
+          BACKGROUND_URL: ${{ inputs.background_url }}
+        run: python render.py
+
+      - name: Send video to n8n
+        env:
+          WEBHOOK_URL: ${{ secrets.N8N_RENDER_WEBHOOK_URL }}
+        run: |
+          if [ -z "$WEBHOOK_URL" ]; then
+            echo "n8n webhook secret is missing"
+            exit 1
+          fi
+          curl --fail --show-error \
+            -X POST \
+            -F "data=@quiz-short.mp4;type=video/mp4" \
+            "$WEBHOOK_URL"
